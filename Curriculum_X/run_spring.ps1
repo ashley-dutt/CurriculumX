@@ -1,5 +1,8 @@
-$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 $rootDir = Split-Path -Parent $scriptDir
+if (-not (Test-Path "$rootDir\backend-spring")) {
+    $rootDir = $scriptDir
+}
 Set-Location $rootDir
 
 $javaHome = "C:\Program Files\Java\jdk-17"

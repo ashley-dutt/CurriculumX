@@ -129,12 +129,17 @@ main{background:radial-gradient(900px 320px at 100% -8%,rgba(246,182,85,.16),tra
 <div><h1>Curriculum Development and Revision <span class="gr">Automation System</span></h1><p>Review, benchmark and approve full curriculum against leading universities.</p></div><div class="orb"></div></div>
 <div class="lf"><h2 style="font-size:24px">Welcome back 👋</h2>
 <div class="seg" id="roleSeg"><button class="on" data-r="Faculty">Faculty</button><button data-r="HOD">HOD</button><button data-r="DAA">DAA</button></div>
-<div><label for="em">University email</label><input id="em" value="name@lpu.in"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+  <div><label for="uname">Full name</label><input id="uname" value="Dr. Priya Sharma" placeholder="e.g. Dr. Priya Sharma"></div>
+  <div><label for="ureg">Registration no.</label><input id="ureg" value="11904521" placeholder="e.g. 11904521"></div>
+</div>
+<div><label for="em">University email</label><input id="em" value="faculty@lpu.in"></div>
 <div><label for="pw">Password</label><input id="pw" type="password" value="password"></div>
 <button class="btn" id="go">Sign in</button></div></div></section>
 
 <div id="app" class="hide">
 <aside><div class="logo"><span class="lg">X</span>Curriculum X</div>
+<div id="userBadge" style="background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:12px;line-height:1.4"></div>
 <div id="hold" class="hide"><div id="fac" class="ctl">
 <div><label for="sc">Select course</label><select id="sc"></select></div>
 <div><label for="ss">Course scheme</label><select id="ss"><option>NEP 2020 · Scheme A</option><option>Outcome-Based · Scheme B</option><option>Choice-Based · Scheme C</option></select></div>
@@ -513,9 +518,9 @@ c.a=j.a||{};c.dropped=dropped;c.ai=true}
 /* Instruction-plan mode: same flow, built from the lecture-by-lecture plans */
 const CS=C,CI={};Object.entries(CS).forEach(([k,c])=>{const L=(X[k.split(" ")[0]]||{}).lec||[],g=[];for(let i=0;i<L.length;i+=6)g.push(["Lectures "+(i+1)+"–"+Math.min(i+6,L.length),L.slice(i,i+6).map(s=>s.replace(/;/g,",")).join(";")]);CI[k]=mk(c.n,c.ltp,g)});
 const LBL=s=>S.mode=="ip"?String(s).replace(/\bUnits\b/g,"Blocks").replace(/\bUnit\b/g,"Block").replace(/Syllabus/g,"Instruction plan").replace(/syllabus/g,"instruction plan"):s;
-function relabel(){if(S.mode!="ip")return;const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(/SCRIPT|STYLE/.test(n.parentNode.tagName))continue;if(n.parentNode.closest&&n.parentNode.closest("#mseg"))continue;const v=LBL(n.nodeValue);if(v!=n.nodeValue)n.nodeValue=v}}
+function relabel(){if(S.mode!="ip")return;const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(/SCRIPT|STYLE/.test(n.parentNode.tagName))continue;if(n.parentNode.closest&&n.parentNode.closest("#mseg,#hodModeSel,#daaModeSel,.no-relabel"))continue;const v=LBL(n.nodeValue);if(v!=n.nodeValue)n.nodeValue=v}}
 new MutationObserver(relabel).observe(document.body,{childList:true,subtree:true,characterData:true});
-function setMode(m){const v=$("#sc")?$("#sc").value:"";S.mode=m;C=m=="ip"?CI:CS;if($("#sc")){$("#sc").innerHTML=Object.keys(C).map(k=>`<option ${k===v?"selected":""}>${k}</option>`).join("");if(Object.keys(C).includes(v))$("#sc").value=v;}if($("#gen"))$("#gen").textContent=m=="ip"?"Generate instruction plan":"Generate syllabus";document.querySelectorAll("#mseg button").forEach(b=>{b.classList.toggle("on",b.dataset.m==S.mode);});reset()}
+async function setMode(m){const v=$("#sc")?$("#sc").value:"";S.mode=m;C=m=="ip"?CI:CS;if($("#sc")){$("#sc").innerHTML=Object.keys(C).map(k=>`<option ${k===v?"selected":""}>${k}</option>`).join("");if(Object.keys(C).includes(v))$("#sc").value=v;}if($("#gen"))$("#gen").textContent=m=="ip"?"Generate instruction plan":"Generate syllabus";document.querySelectorAll("#mseg button").forEach(b=>{b.classList.toggle("on",b.dataset.m==S.mode);});reset();if($("#sc")) await loadFromBackend($("#sc").value, S.mode); railH && empty();}
 
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function newCourse(){
@@ -602,28 +607,53 @@ function newCourse(){
   };
 }
 const NAMES=["Syllabus","Course table","Coverage","Review syllabus","Magic display","Submit"],IC=["▤","▦","◔","✎","✦","➤"];
-let S={mode:"syl",role:"Faculty",step:0,gen:false,ui:0,dec:{},frozen:[],magic:false,status:"Draft",remarks:""};
+const escHtml=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ROLE_DEFAULTS={
+  Faculty:{name:"Dr. Priya Sharma",reg:"11904521",email:"faculty@lpu.in"},
+  HOD:{name:"Prof. R. K. Verma",reg:"10420018",email:"hod.cse@lpu.in"},
+  DAA:{name:"Dr. A. K. Mehta",reg:"10010001",email:"dean.academic@lpu.in"}
+};
+let S={mode:"syl",role:"Faculty",step:0,gen:false,ui:0,dec:{},frozen:[],magic:false,status:"Draft",remarks:"",userName:"Dr. Priya Sharma",userRegNo:"11904521",userEmail:"faculty@lpu.in",submittedBy:"",submittedRegNo:"",submittedEmail:"",submittedAt:"",hodApprovedBy:"",hodRegNo:"",hodApprovedAt:""};
 const cur=()=>C[$("#sc").value];
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.remove("hide");setTimeout(()=>t.classList.add("hide"),2200)};
+function renderUserBadge(){
+  const b=$("#userBadge");
+  if(!b) return;
+  b.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="color:var(--ink);font-size:12.5px">${escHtml(S.userName||S.role)}</b><span class="chip p" style="font-size:10.5px;padding:2px 8px">${escHtml(S.role)}</span></div><div style="color:var(--mut);font-size:11.5px;margin-top:3px">Reg No: <b style="color:var(--ink)">${escHtml(S.userRegNo||"—")}</b></div>`;
+}
+function applyRoleLoginDefaults(role){
+  const def=ROLE_DEFAULTS[role]||ROLE_DEFAULTS.Faculty;
+  let saved=null;
+  try{const raw=localStorage.getItem("cx_user_profile_"+role);if(raw)saved=JSON.parse(raw);}catch(_){}
+  if($("#uname")) $("#uname").value=(saved&&saved.name)||def.name;
+  if($("#ureg")) $("#ureg").value=(saved&&saved.reg)||def.reg;
+  if($("#em")) $("#em").value=(saved&&saved.email)||def.email;
+}
 $("#sc").innerHTML=Object.keys(C).map(k=>`<option>${k}</option>`).join("");
+applyRoleLoginDefaults("Faculty");
 document.querySelectorAll("#roleSeg button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("#roleSeg button").forEach(x=>x.classList.remove("on"));
   b.classList.add("on");
   S.role=b.dataset.r;
-  const em = $("#em");
-  if(em){
-    if(S.role=="DAA") em.value="dean.academic@lpu.in";
-    else if(S.role=="HOD") em.value="hod.cse@lpu.in";
-    else em.value="faculty@lpu.in";
-  }
+  applyRoleLoginDefaults(S.role);
 });
 $("#go").onclick=async()=>{
+  const uname=$("#uname")?$("#uname").value.trim():"";
+  const ureg=$("#ureg")?$("#ureg").value.trim():"";
+  const uemail=$("#em")?$("#em").value.trim():"";
+  if(!uname){toast("Please enter your full name");if($("#uname"))$("#uname").focus();return;}
+  if(!ureg){toast("Please enter your registration number");if($("#ureg"))$("#ureg").focus();return;}
+  S.userName=uname;
+  S.userRegNo=ureg;
+  S.userEmail=uemail;
+  try{localStorage.setItem("cx_user_profile_"+S.role,JSON.stringify({name:uname,reg:ureg,email:uemail}));}catch(_){}
   $("#login").classList.add("hide");
   $("#app").classList.remove("hide");
   $("#fac").classList.toggle("hide", S.role=="HOD" || S.role=="DAA");
   $("#hodSide").classList.toggle("hide", S.role!="HOD");
   $("#daaSide").classList.toggle("hide", S.role!="DAA");
   if($("#magicPromo")) $("#magicPromo").classList.toggle("hide", S.role=="HOD" || S.role=="DAA");
+  renderUserBadge();
   await loadFromBackend($("#sc").value, S.mode);
 
   S.step = 0;
@@ -643,8 +673,8 @@ $("#out").onclick=()=>{
   $("#hodSide").classList.add("hide");
   $("#daaSide").classList.add("hide");
 };
-$("#sc").onchange=async()=>{ reset(); await loadFromBackend($("#sc").value, S.mode); if(S.gen){ go(S.step || 1); } };
-function reset(){S={...S,step:0,gen:false,ui:0,dec:{},frozen:[],magic:false,status:"Draft"};empty()}
+$("#sc").onchange=async()=>{ reset(); await loadFromBackend($("#sc").value, S.mode); if(S.gen){ go(S.step || 1); } else { empty(); } };
+function reset(){S={...S,step:0,gen:false,ui:0,dec:{},frozen:[],magic:false,status:"Draft",remarks:"",submittedBy:"",submittedRegNo:"",submittedEmail:"",submittedAt:"",hodApprovedBy:"",hodRegNo:"",hodApprovedAt:""};empty()}
 $("#gen").onclick=async()=>{
   const b=$("#gen");
   if(b){
@@ -739,7 +769,14 @@ async function saveToBackend(){
     status: S.status || "Draft",
     remarks: S.remarks || "",
     alignment_scores: (cur() && cur().a) ? cur().a : {},
-    unit_gaps: (cur() && cur().u) ? cur().u.map(u => u.g || []) : []
+    unit_gaps: (cur() && cur().u) ? cur().u.map(u => u.g || []) : [],
+    submitted_by: S.submittedBy || "",
+    submitted_reg_no: S.submittedRegNo || "",
+    submitted_email: S.submittedEmail || "",
+    submitted_at: S.submittedAt || "",
+    hod_approved_by: S.hodApprovedBy || "",
+    hod_reg_no: S.hodRegNo || "",
+    hod_approved_at: S.hodApprovedAt || ""
   };
 
   try { localStorage.setItem("cx_" + courseKey + "_" + S.mode, JSON.stringify(payload)); } catch(_) {}
@@ -789,6 +826,13 @@ async function loadFromBackend(courseKey, mode){
     S.magic = Boolean(rec.magic);
     S.status = rec.status || "Draft";
     S.remarks = rec.remarks || "";
+    S.submittedBy = rec.submitted_by || "";
+    S.submittedRegNo = rec.submitted_reg_no || "";
+    S.submittedEmail = rec.submitted_email || "";
+    S.submittedAt = rec.submitted_at || "";
+    S.hodApprovedBy = rec.hod_approved_by || "";
+    S.hodRegNo = rec.hod_reg_no || "";
+    S.hodApprovedAt = rec.hod_approved_at || "";
     if($("#ss") && rec.scheme) $("#ss").value = rec.scheme;
     if($("#st") && rec.term) $("#st").value = rec.term;
 
@@ -810,13 +854,15 @@ async function loadFromBackend(courseKey, mode){
 
 function page(t,act,body,rail=(t==="Home"||t==="Dashboard")){
   $("#hold").appendChild($("#fac"));
-  $("#main").innerHTML=`<div class="bar"><h2>${t}</h2><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${act||""}<span id="syncPill" class="chip a" style="font-size:11.5px;padding:3px 10px;display:flex;align-items:center;gap:5px"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--tl)"></span>Synced to backend</span><div class="me"><span class="av">${S.role[0]}</span>${S.role}</div></div></div><div class="lay ${rail?"":"one"}"><div>${body}</div>${rail?railH():""}</div>`;
+  const userLabel = S.userName ? `${escHtml(S.userName)} (${escHtml(S.userRegNo||S.role)})` : S.role;
+  const avatarChar = (S.userName||S.role||"U")[0].toUpperCase();
+  $("#main").innerHTML=`<div class="bar"><h2>${t}</h2><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${act||""}<span id="syncPill" class="chip a" style="font-size:11.5px;padding:3px 10px;display:flex;align-items:center;gap:5px"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--tl)"></span>Synced to backend</span><div class="me"><span class="av">${escHtml(avatarChar)}</span>${userLabel}</div></div></div><div class="lay ${rail?"":"one"}"><div>${body}</div>${rail?railH():""}</div>`;
 }
 function railH(){const c=cur(),d=new Date(),y=d.getFullYear(),m=d.getMonth(),f=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),due=Math.min(n,d.getDate()+9);
 let cells="MTWTFSS".split("").map(x=>`<i>${x}</i>`).join("")+"<span></span>".repeat((f+6)%7);for(let i=1;i<=n;i++)cells+=`<span class="${i==d.getDate()?"td":i==due?"du":""}">${i}</span>`;
 return`<div class="rail"><div class="card"><h3>${d.toLocaleString("en",{month:"long"})} ${y}</h3><div class="cal">${cells}</div><p style="margin-top:10px;font-size:12px;color:var(--mut)"><span class="dot" style="background:var(--or)"></span>Today <span class="dot" style="background:var(--pu);margin-left:8px"></span>HOD review due</p></div>
-<div class="card prof"><div class="big">${c.n[0]}</div><h3 style="margin-bottom:4px">${c.n}</h3><span class="chip p">${$("#st").value}</span><div style="margin-top:12px"><div class="kv"><span>Scheme</span><b>${$("#ss").value}</b></div><div class="kv"><span>L-T-P</span><b>${c.ltp}</b></div><div class="kv"><span>Units</span><b>${c.u.length}</b></div><div class="kv"><span>Status</span><b>${S.status}</b></div></div></div></div>`}
-function empty(){page("Home","",`<div class="hero" style="background:linear-gradient(120deg, #F29A2E, #F7B54F) !important;color:#ffffff !important"><div><h3>Hello, ${S.role=="HOD"?"Head":"Faculty"}!</h3><p>Pick a course, scheme and term below, then generate the syllabus to begin.</p></div>${art()}</div><div class="card"><h3>Choose course details</h3><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:14px"><div class="seg" id="mseg" style="max-width:360px;flex:1;min-width:260px"><button data-m="syl">Syllabus</button><button data-m="ip">Instruction plan</button></div><button class="btn sm" id="addc" style="padding:6px 14px;font-size:12px">＋ Add new course</button></div><div id="ctl"></div></div>`);$("#ctl").appendChild($("#fac"));document.querySelectorAll("#mseg button").forEach(b=>{b.classList.toggle("on",b.dataset.m==S.mode);b.onclick=()=>setMode(b.dataset.m)});$("#addc").onclick=newCourse;nav()}
+<div class="card prof"><div class="big">${c.n[0]}</div><h3 style="margin-bottom:4px">${c.n}</h3><span class="chip p">${$("#st").value}</span><div style="margin-top:12px"><div class="kv"><span>Scheme</span><b>${$("#ss").value}</b></div><div class="kv"><span>L-T-P</span><b>${c.ltp}</b></div><div class="kv"><span>Units</span><b>${c.u.length}</b></div><div class="kv"><span>Status</span><b>${S.status}</b></div>${S.submittedBy?`<div class="kv"><span>Sent by</span><b>${escHtml(S.submittedBy)} (${escHtml(S.submittedRegNo||"—")})</b></div>`:""}</div></div></div>`}
+function empty(){page("Home","",`<div class="hero" style="background:linear-gradient(120deg, #F29A2E, #F7B54F) !important;color:#ffffff !important"><div><h3>Hello, ${escHtml(S.userName||(S.role=="HOD"?"Head":"Faculty"))}!</h3><p>Pick a course, scheme and term below, then generate the syllabus to begin.</p></div>${art()}</div><div class="card"><h3>Choose course details</h3><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:14px"><div class="seg" id="mseg" style="max-width:360px;flex:1;min-width:260px"><button data-m="syl">Syllabus</button><button data-m="ip">Instruction plan</button></div><button class="btn sm" id="addc" style="padding:6px 14px;font-size:12px">＋ Add new course</button></div><div id="ctl"></div></div>`);$("#ctl").appendChild($("#fac"));document.querySelectorAll("#mseg button").forEach(b=>{b.classList.toggle("on",b.dataset.m==S.mode);b.onclick=()=>setMode(b.dataset.m)});$("#addc").onclick=newCourse;nav()}
 function art(){return`<svg viewBox="0 0 150 110" aria-hidden="true"><rect x="20" y="62" width="100" height="14" rx="5" fill="#fff" opacity=".95"/><rect x="30" y="46" width="84" height="14" rx="5" fill="#FFE2B3"/><rect x="40" y="30" width="66" height="14" rx="5" fill="#fff" opacity=".85"/><circle cx="118" cy="22" r="10" fill="#fff"/><path d="M30 20l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff"/></svg>`}
 const nx=(l,i,c="")=>`<button class="btn ${c}" onclick="go(${i})">${l}</button>`;
 function stats(){const c=cur(),ex=c.u.reduce((a,u)=>a+u.x.length,0),g=c.u.reduce((a,u)=>a+u.g.length,0);return{ex,g,p:Math.round(ex/(ex+g)*100)}}
@@ -1936,16 +1982,132 @@ function mag(){
   `);
 }
 
+function modeLabel(m){ return m === "ip" ? "Instruction Plan (IP)" : "Syllabus"; }
+
+function senderInfoCardHtml(viewRole){
+  const docType = modeLabel(S.mode);
+  const hasSender = Boolean(S.submittedBy || S.submittedRegNo);
+  const hasHodForward = Boolean(S.hodApprovedBy || S.hodRegNo);
+  const isSubmitted = S.status && S.status !== "Draft";
+  const borderCol = isSubmitted ? "var(--or)" : "var(--line)";
+
+  return `
+    <div class="card no-relabel" style="margin-bottom:16px;padding:14px 18px;border-left:4px solid ${borderCol};background:#FFFDF9">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="chip p" style="font-size:11.5px;font-weight:700">${docType}</span>
+          ${hasSender ? `
+            <span style="font-size:13px;color:var(--ink)">
+              <b>Sent by:</b> ${escHtml(S.submittedBy || "Faculty")}
+            </span>
+            <span class="chip a" style="font-size:12px;font-weight:700">
+              Reg No: ${escHtml(S.submittedRegNo || "Not provided")}
+            </span>
+            ${S.submittedEmail ? `<span style="font-size:12px;color:var(--mut)">${escHtml(S.submittedEmail)}</span>` : ""}
+          ` : isSubmitted ? `
+            <span style="font-size:12.5px;color:var(--mut)">Submitted for approval · Sender name &amp; registration number were not recorded for this earlier entry.</span>
+          ` : `
+            <span style="font-size:12.5px;color:var(--mut)">Draft in Faculty workspace · Not yet sent for approval.</span>
+          `}
+        </div>
+        ${S.submittedAt ? `<span style="font-size:11.5px;color:var(--mut)">Submitted: <b>${escHtml(S.submittedAt)}</b></span>` : ""}
+      </div>
+      ${hasHodForward && viewRole === "DAA" ? `
+        <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mut)">
+          <span><b style="color:var(--ink)">Forwarded by HOD:</b> ${escHtml(S.hodApprovedBy || "HOD")}</span>
+          ${S.hodRegNo ? `<span class="chip r" style="font-size:11px">HOD Reg No: ${escHtml(S.hodRegNo)}</span>` : ""}
+          ${S.hodApprovedAt ? `<span>on ${escHtml(S.hodApprovedAt)}</span>` : ""}
+        </div>
+      ` : ""}
+    </div>
+  `;
+}
+
+async function switchApprovalTarget(courseKey, mode, viewRole){
+  const targetMode = mode || S.mode || "syl";
+  S.mode = targetMode;
+  C = targetMode === "ip" ? CI : CS;
+  if($("#sc")){
+    const prev = courseKey || $("#sc").value;
+    $("#sc").innerHTML = Object.keys(C).map(k => `<option>${k}</option>`).join("");
+    if(Object.keys(C).includes(prev)) $("#sc").value = prev;
+  }
+  const activeCourse = $("#sc") ? $("#sc").value : courseKey;
+  S.step = 0; S.gen = false; S.ui = 0; S.dec = {}; S.frozen = []; S.magic = false; S.status = "Draft"; S.remarks = "";
+  S.submittedBy = ""; S.submittedRegNo = ""; S.submittedEmail = ""; S.submittedAt = "";
+  S.hodApprovedBy = ""; S.hodRegNo = ""; S.hodApprovedAt = "";
+  await loadFromBackend(activeCourse, targetMode);
+  if(!S.gen){
+    await analyse(activeCourse);
+    S.gen = true;
+  }
+  if(viewRole === "DAA") daa();
+  else hod();
+}
+
+async function loadApprovalQueue(containerId, viewRole){
+  const box = document.getElementById(containerId);
+  if(!box) return;
+  try {
+    const res = await fetch("/api/records");
+    if(!res.ok) { box.innerHTML = ""; return; }
+    const data = await res.json();
+    const rows = Array.isArray(data.records) ? data.records : [];
+    const targetRows = rows.filter(r => {
+      const st = String(r.status || "");
+      if(viewRole === "HOD") return st === "Pending HOD review";
+      return st === "Pending DAA approval" || st === "Recommended for further approval";
+    });
+    if(!targetRows.length){
+      box.innerHTML = `<div class="no-relabel" style="font-size:12px;color:var(--mut);margin-bottom:14px">No ${viewRole === "HOD" ? "pending HOD" : "pending DAA"} submissions in the queue right now.</div>`;
+      return;
+    }
+    box.innerHTML = `
+      <div class="card no-relabel" style="margin-bottom:16px;padding:14px 18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
+          <h4 style="margin:0;font-size:13.5px;color:var(--ink)">${viewRole === "HOD" ? "Pending HOD Approval Queue" : "Pending DAA Approval Queue"} (${targetRows.length})</h4>
+          <span style="font-size:11.5px;color:var(--mut)">Click any submission to review Syllabus or Instruction Plan</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${targetRows.map(r => {
+            const isCurrent = r.course_key === ($("#sc") ? $("#sc").value : "") && (r.mode || "syl") === S.mode;
+            const sender = r.submitted_by ? `${escHtml(r.submitted_by)} · Reg: ${escHtml(r.submitted_reg_no || "—")}` : "Sender not recorded";
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;border-radius:12px;background:${isCurrent ? "var(--or2)" : "var(--soft)"};border:1px solid var(--line)">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px">
+                  <span class="chip p" style="font-size:11px">${modeLabel(r.mode || "syl")}</span>
+                  <b>${escHtml(r.course_key)}</b>
+                  <span style="color:var(--mut)">· Sent by <b style="color:var(--ink)">${sender}</b></span>
+                </div>
+                <button class="btn sm ${isCurrent ? "" : "lt"}" data-ck="${escHtml(r.course_key)}" data-md="${escHtml(r.mode || "syl")}" onclick="switchApprovalTarget(this.dataset.ck, this.dataset.md, '${viewRole}')">
+                  ${isCurrent ? "Viewing" : "Review →"}
+                </button>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `;
+  } catch(_) {
+    box.innerHTML = "";
+  }
+}
+
 function sub(){
   const isApprovedByHod = ["Pending DAA approval", "Approved & Gazetted", "Recommended for further approval"].includes(S.status);
   const isApprovedByDaa = S.status === "Approved & Gazetted";
   const isHodReview = S.status === "Pending HOD review";
   const isCorrection = S.status === "Correction requested";
+  const canSubmit = ["Draft","Correction requested"].includes(S.status);
+  const docType = modeLabel(S.mode);
 
   page("Submit for approval","",`
-    <div class="card" style="max-width:620px">
+    <div class="card no-relabel" style="max-width:640px">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-        <h3 style="margin:0">${cur().n} · ${$("#st").value}</h3>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <h3 style="margin:0">${cur().n} · ${$("#st").value}</h3>
+          <span class="chip p" style="font-size:11px">${docType}</span>
+        </div>
         <span class="chip ${isApprovedByDaa?'a':isApprovedByHod?'a':isHodReview?'r':''}">${S.status}</span>
       </div>
       <p style="color:var(--mut);margin-bottom:6px">Alignment with top universities (MIT, Stanford, CMU, NUS, IITs)</p>
@@ -1970,26 +2132,69 @@ function sub(){
         </div>
       </div>
 
-      ${["Draft","Correction requested"].includes(S.status)?`
-        <button class="btn" onclick="send()">Submit to HOD for Departmental Review</button>
-      ` : isApprovedByHod && !isApprovedByDaa ? `
-        <div style="background:#fff3e0;border:1px solid #fed7aa;border-radius:10px;padding:12px 14px;color:#9a3412">
-          <b>✓ Approved by HOD!</b> This curriculum has been forwarded directly to the <b>Division of Academic Affairs (DAA)</b> for final university approval and gazetting.
+      ${(canSubmit || isHodReview)?`
+        ${isHodReview && (S.submittedBy || S.submittedRegNo) ? `
+          <div style="background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:12.5px">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <span><b>Submitted By:</b> ${escHtml(S.submittedBy || "Faculty")}</span>
+              <span class="chip a" style="font-size:11.5px">Reg No: ${escHtml(S.submittedRegNo || "—")}</span>
+            </div>
+            ${S.submittedAt ? `<div style="color:var(--mut);font-size:11.5px;margin-top:4px">Submitted on ${escHtml(S.submittedAt)}</div>` : ""}
+          </div>
+        ` : isHodReview ? `
+          <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:10px 14px;margin-bottom:12px;color:#9a3412;font-size:12.5px">
+            This earlier submission does not have a sender name or registration number attached yet. Enter your details below and click <b>Update &amp; Resend</b>.
+          </div>
+        ` : ""}
+        <div style="background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px">
+          <div style="font-size:12.5px;font-weight:700;color:var(--ink);margin-bottom:10px">Sender Details (shown to HOD &amp; DAA)</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div>
+              <label for="subName">Faculty / Sender Name</label>
+              <input id="subName" value="${escHtml(S.submittedBy || S.userName || "")}" placeholder="Enter your full name">
+            </div>
+            <div>
+              <label for="subReg">Registration Number</label>
+              <input id="subReg" value="${escHtml(S.submittedRegNo || S.userRegNo || "")}" placeholder="e.g. 11904521">
+            </div>
+          </div>
         </div>
-      ` : isApprovedByDaa ? `
-        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px 14px;color:#166534">
-          <b>✓ Officially Approved by DAA!</b> Final university approval granted and confirmed.
-        </div>
+        <button class="btn" onclick="send()">${isHodReview ? `Update &amp; Resend ${docType} to HOD` : `Submit ${docType} to HOD for Departmental Review`}</button>
+        ${isHodReview ? `
+          <div style="background:var(--soft);border-radius:10px;padding:12px 14px;color:var(--mut);margin-top:12px">
+            Submitted to Head of Department (HOD) for initial review. Once approved by HOD, it will automatically route to DAA.
+          </div>
+        ` : ""}
       ` : `
-        <div style="background:var(--soft);border-radius:10px;padding:12px 14px;color:var(--mut)">
-          Submitted to Head of Department (HOD) for initial review. Once approved by HOD, it will automatically route to DAA.
-        </div>
+        ${(S.submittedBy || S.submittedRegNo) ? `
+          <div style="background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:12.5px">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <span><b>Submitted By:</b> ${escHtml(S.submittedBy || "Faculty")}</span>
+              <span class="chip a" style="font-size:11.5px">Reg No: ${escHtml(S.submittedRegNo || "—")}</span>
+            </div>
+            ${S.submittedAt ? `<div style="color:var(--mut);font-size:11.5px;margin-top:4px">Submitted on ${escHtml(S.submittedAt)}</div>` : ""}
+            ${S.hodApprovedBy ? `<div style="color:var(--mut);font-size:11.5px;margin-top:4px">Forwarded by HOD: <b style="color:var(--ink)">${escHtml(S.hodApprovedBy)}</b>${S.hodRegNo ? ` (Reg No: ${escHtml(S.hodRegNo)})` : ""}</div>` : ""}
+          </div>
+        ` : ""}
+        ${isApprovedByHod && !isApprovedByDaa ? `
+          <div style="background:#fff3e0;border:1px solid #fed7aa;border-radius:10px;padding:12px 14px;color:#9a3412">
+            <b>✓ Approved by HOD!</b> This ${docType.toLowerCase()} has been forwarded directly to the <b>Division of Academic Affairs (DAA)</b> for final university approval and gazetting.
+          </div>
+        ` : isApprovedByDaa ? `
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px 14px;color:#166534">
+            <b>✓ Officially Approved by DAA!</b> Final university approval granted and confirmed.
+          </div>
+        ` : `
+          <div style="background:var(--soft);border-radius:10px;padding:12px 14px;color:var(--mut)">
+            Submitted to Head of Department (HOD) for initial review. Once approved by HOD, it will automatically route to DAA.
+          </div>
+        `}
       `}
 
       ${S.remarks?`
         <div style="margin-top:16px;background:var(--soft);border-left:4px solid var(--acc);padding:10px 14px;border-radius:8px">
           <b style="font-size:12.5px;color:var(--txt)">Administrative Remarks / Feedback:</b>
-          <p style="margin:4px 0 0;font-size:12px;color:var(--mut)">${S.remarks}</p>
+          <p style="margin:4px 0 0;font-size:12px;color:var(--mut)">${escHtml(S.remarks)}</p>
         </div>
       `:""}
 
@@ -2008,7 +2213,24 @@ function sub(){
     </div>
   `);
 }
-function send(){S.status="Pending HOD review";sub();toast("Submitted to HOD for review");saveToBackend();}
+function send(){
+  const nameEl = $("#subName"), regEl = $("#subReg");
+  const senderName = (nameEl ? nameEl.value : S.userName || "").trim();
+  const senderReg = (regEl ? regEl.value : S.userRegNo || "").trim();
+  if(!senderName){ toast("Please enter sender name before submitting"); if(nameEl) nameEl.focus(); return; }
+  if(!senderReg){ toast("Please enter registration number before submitting"); if(regEl) regEl.focus(); return; }
+  S.userName = senderName;
+  S.userRegNo = senderReg;
+  S.submittedBy = senderName;
+  S.submittedRegNo = senderReg;
+  S.submittedEmail = S.userEmail || ($("#em") ? $("#em").value.trim() : "");
+  S.submittedAt = new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+  S.status = "Pending HOD review";
+  renderUserBadge();
+  sub();
+  toast(`${modeLabel(S.mode)} submitted to HOD by ${senderName} (${senderReg})`);
+  saveToBackend();
+}
 function rep(){const c=cur();let tot=0,cv0=0,cv1=0,A=0,Rp=0,I=0;
 const units=c.u.map((u,i)=>{const ds=u.g.map((g,k)=>S.dec[i+"-"+k]||"Pending"),ad=ds.filter(d=>d=="Added").length,rp=ds.filter(d=>d=="Replaced").length,ig=ds.filter(d=>d=="Ignored").length,t=u.x.length+u.g.length;tot+=t;cv0+=u.x.length;cv1+=u.x.length+ad+rp;A+=ad;Rp+=rp;I+=ig;return{t:u.t,n:u.x.length,g:u.g,ds,ad,rp,ig,b:Math.round(u.x.length/t*100),a:Math.round((u.x.length+ad+rp)/t*100)}});
 const before=Math.round(cv0/tot*100),after=Math.round(cv1/tot*100);
@@ -2059,21 +2281,29 @@ async function daa(){
   const statusLabel = isApproved ? "✓ Officially Approved" : isPending ? "● Pending DAA Approval" : S.status;
 
   const body = `
-    <!-- Clean Sub-bar with Course Switcher & Status -->
+    <!-- Clean Sub-bar with Course Switcher, Document Mode & Status -->
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:-6px 0 16px">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <label for="daaCourseSel" style="font-size:12.5px;font-weight:700;color:var(--mut)">Select Course:</label>
         <select id="daaCourseSel" style="padding:5px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-family:inherit;font-size:13px;font-weight:600" onchange="switchDaaCourse(this.value)">
           ${Object.keys(C).map(k => `<option value="${k}" ${k===$("#sc").value?'selected':''}>${k}</option>`).join("")}
         </select>
+        <select id="daaModeSel" class="no-relabel" style="padding:5px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-family:inherit;font-size:13px;font-weight:600" onchange="switchApprovalTarget($('#sc').value, this.value, 'DAA')">
+          <option value="syl" ${S.mode==='syl'?'selected':''}>Syllabus</option>
+          <option value="ip" ${S.mode==='ip'?'selected':''}>Instruction Plan</option>
+        </select>
         <span style="color:var(--mut);font-size:12px">· ${$("#st").value} · ${$("#ss").value}</span>
       </div>
       <span class="chip ${statusChipClass}" style="font-size:12px;font-weight:700">${statusLabel}</span>
     </div>
 
+    <div id="daaQueue"></div>
+
+    ${senderInfoCardHtml("DAA")}
+
     ${S.remarks ? `
       <div style="background:var(--soft);border-left:4px solid var(--or);padding:10px 14px;border-radius:10px;margin-bottom:16px;font-size:12.5px">
-        <b>HOD Recommendation Remarks:</b> ${S.remarks}
+        <b>HOD Recommendation Remarks:</b> ${escHtml(S.remarks)}
       </div>
     ` : ''}
 
@@ -2081,7 +2311,7 @@ async function daa(){
     <div class="two" style="align-items:start;grid-template-columns:1fr 1.2fr;gap:18px">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
-          <h3 style="margin:0">Updated syllabus</h3>
+          <h3 style="margin:0">${S.mode === "ip" ? "Updated instruction plan" : "Updated syllabus"}</h3>
           <div style="display:flex;gap:6px">
             <button class="btn sm" onclick="dlSyllabus()">⬇ Download Syllabus (PDF)</button>
             <button class="btn sm lt" onclick="dlIP()">⬇ Download IP (PDF)</button>
@@ -2106,7 +2336,7 @@ async function daa(){
     <!-- Clean Executive Decision & Directive Card -->
     <div class="card" style="margin-top:20px">
       <label for="daaRemarks">DAA Executive Remarks & BoS Directive</label>
-      <textarea id="daaRemarks" rows="3" placeholder="Write remarks, BoS resolution notes, or directives for the department...">${S.remarks || ""}</textarea>
+      <textarea id="daaRemarks" rows="3" placeholder="Write remarks, BoS resolution notes, or directives for the department...">${escHtml(S.remarks || "")}</textarea>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
         <button class="btn" style="background:#16a34a;border-color:#16a34a" onclick="daaDecision('Approved & Gazetted')">
           ✓ Grant Final Approval
@@ -2125,16 +2355,11 @@ async function daa(){
   `;
 
   page("DAA approval dashboard", "", body, false);
+  loadApprovalQueue("daaQueue", "DAA");
 }
 
 async function switchDaaCourse(courseKey){
-  if($("#sc")) $("#sc").value = courseKey;
-  await loadFromBackend(courseKey, S.mode);
-  if(!S.gen){
-    await analyse(courseKey);
-    S.gen = true;
-  }
-  daa();
+  await switchApprovalTarget(courseKey, S.mode, "DAA");
 }
 
 async function daaDecision(newStatus){
@@ -2206,6 +2431,12 @@ function daaGazetteView(){
           <span style="font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;display:block;margin-bottom:4px">Sanctioning Authority</span>
           <b style="font-size:14px;color:var(--txt)">Dean, Academic Affairs</b>
         </div>
+        ${(S.submittedBy || S.submittedRegNo) ? `
+        <div style="background:var(--soft);padding:14px;border-radius:14px">
+          <span style="font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;display:block;margin-bottom:4px">Submitted By (${modeLabel(S.mode)})</span>
+          <b style="font-size:14px;color:var(--txt)">${escHtml(S.submittedBy || "Faculty")} · Reg: ${escHtml(S.submittedRegNo || "—")}</b>
+        </div>
+        ` : ""}
       </div>
 
       <!-- Approved Units Summary -->
@@ -2363,13 +2594,7 @@ async function dlGazette(){
   }
 }
 async function switchHodCourse(courseKey){
-  if($("#sc")) $("#sc").value = courseKey;
-  await loadFromBackend(courseKey, S.mode);
-  if(!S.gen){
-    await analyse(courseKey);
-    S.gen = true;
-  }
-  hod();
+  await switchApprovalTarget(courseKey, S.mode, "HOD");
 }
 
 function hod(){
@@ -2382,22 +2607,30 @@ function hod(){
   const statusClass = S.status === 'Approved & Gazetted' || S.status === 'Pending DAA approval' ? 'a' : 'r';
 
   page("HOD dashboard", "", `
-    <!-- Clean Sub-bar with Course Switcher & Status -->
+    <!-- Clean Sub-bar with Course Switcher, Document Mode & Status -->
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:-6px 0 16px">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <label for="hodCourseSel" style="font-size:12.5px;font-weight:700;color:var(--mut)">Select Course:</label>
         <select id="hodCourseSel" style="padding:5px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-family:inherit;font-size:13px;font-weight:600" onchange="switchHodCourse(this.value)">
           ${Object.keys(C).map(k => `<option value="${k}" ${k===$("#sc").value?'selected':''}>${k}</option>`).join("")}
         </select>
+        <select id="hodModeSel" class="no-relabel" style="padding:5px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-family:inherit;font-size:13px;font-weight:600" onchange="switchApprovalTarget($('#sc').value, this.value, 'HOD')">
+          <option value="syl" ${S.mode==='syl'?'selected':''}>Syllabus</option>
+          <option value="ip" ${S.mode==='ip'?'selected':''}>Instruction Plan</option>
+        </select>
         <span style="color:var(--mut);font-size:12px">· ${$("#st").value} · ${$("#ss").value}</span>
       </div>
       <span class="chip ${statusClass}" style="font-size:12px;font-weight:700">${statusLabel}</span>
     </div>
 
+    <div id="hodQueue"></div>
+
+    ${senderInfoCardHtml("HOD")}
+
     <div class="two" style="align-items:start;grid-template-columns:1fr 1.2fr">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
-          <h3 style="margin:0">Updated syllabus</h3>
+          <h3 style="margin:0">${S.mode === "ip" ? "Updated instruction plan" : "Updated syllabus"}</h3>
           <div style="display:flex;gap:6px">
             <button class="btn sm" onclick="dlSyllabus()">⬇ Download Syllabus (PDF)</button>
             <button class="btn sm lt" onclick="dlIP()">⬇ Download IP (PDF)</button>
@@ -2410,7 +2643,7 @@ function hod(){
 
     <div class="card" style="margin-top:20px">
       <label for="rm">Departmental Remarks &amp; Directive</label>
-      <textarea id="rm" rows="3" placeholder="Write your departmental remarks or directives for the faculty...">${S.remarks || ""}</textarea>
+      <textarea id="rm" rows="3" placeholder="Write your departmental remarks or directives for the faculty...">${escHtml(S.remarks || "")}</textarea>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;justify-content:space-between;align-items:center">
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn" style="background:#16a34a;border-color:#16a34a" onclick="hd('Pending DAA approval')">✓ Approve and send to DAA</button>
@@ -2425,6 +2658,7 @@ function hod(){
       </div>
     </div>
   `, false);
+  loadApprovalQueue("hodQueue", "HOD");
 }
 
 // --- Official University Syllabus & Instruction Plan PDF Generators ---
@@ -3275,6 +3509,11 @@ savePdfDoc(d, fn, "Benchmarking Report downloaded successfully!");}
 function hd(s){
   S.remarks=$("#rm").value||S.remarks;
   if(s!="Remark sent") S.status=s;
+  if(s==="Pending DAA approval"){
+    S.hodApprovedBy = S.userName || "Head of Department";
+    S.hodRegNo = S.userRegNo || "";
+    S.hodApprovedAt = new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+  }
   hod();
   if(s==="Pending DAA approval"){
     toast("Approved by HOD and sent to DAA for final approval!");

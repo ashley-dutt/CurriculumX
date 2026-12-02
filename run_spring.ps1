@@ -1,4 +1,4 @@
-$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 if (-not (Test-Path "$scriptDir\backend-spring")) {
     if (Test-Path "$scriptDir\..\backend-spring") {
         $scriptDir = Split-Path -Parent $scriptDir

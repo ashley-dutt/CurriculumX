@@ -44,10 +44,22 @@ public class CurriculumService {
                     remarks TEXT,
                     alignment_scores TEXT,
                     unit_gaps TEXT,
+                    submitted_by TEXT,
+                    submitted_reg_no TEXT,
+                    submitted_email TEXT,
+                    submitted_at TEXT,
+                    hod_approved_by TEXT,
+                    hod_reg_no TEXT,
+                    hod_approved_at TEXT,
                     updated_at TEXT,
                     PRIMARY KEY(course_key, mode)
                 );
             """);
+
+            ensureRecordColumns(List.of(
+                "submitted_by", "submitted_reg_no", "submitted_email", "submitted_at",
+                "hod_approved_by", "hod_reg_no", "hod_approved_at"
+            ));
 
             jdbcTemplate.execute("""
                 CREATE TABLE IF NOT EXISTS audit_log (
@@ -125,6 +137,13 @@ public class CurriculumService {
         int magic = Boolean.TRUE.equals(data.get("magic")) || Integer.valueOf(1).equals(data.get("magic")) ? 1 : 0;
         String status = String.valueOf(data.getOrDefault("status", "Draft"));
         String remarks = String.valueOf(data.getOrDefault("remarks", ""));
+        String submittedBy = stringVal(data.get("submitted_by"));
+        String submittedRegNo = stringVal(data.get("submitted_reg_no"));
+        String submittedEmail = stringVal(data.get("submitted_email"));
+        String submittedAt = stringVal(data.get("submitted_at"));
+        String hodApprovedBy = stringVal(data.get("hod_approved_by"));
+        String hodRegNo = stringVal(data.get("hod_reg_no"));
+        String hodApprovedAt = stringVal(data.get("hod_approved_at"));
 
         String decisions = serializeJson(data.get("decisions"), "{}");
         String frozenUnits = serializeJson(data.get("frozen_units"), "[]");
@@ -135,8 +154,11 @@ public class CurriculumService {
             INSERT INTO records (
                 course_key, mode, scheme, term, role, step, gen,
                 decisions, frozen_units, magic, status, remarks,
-                alignment_scores, unit_gaps, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                alignment_scores, unit_gaps,
+                submitted_by, submitted_reg_no, submitted_email, submitted_at,
+                hod_approved_by, hod_reg_no, hod_approved_at,
+                updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
             ON CONFLICT(course_key, mode) DO UPDATE SET
                 scheme = excluded.scheme,
                 term = excluded.term,
@@ -150,16 +172,29 @@ public class CurriculumService {
                 remarks = excluded.remarks,
                 alignment_scores = excluded.alignment_scores,
                 unit_gaps = excluded.unit_gaps,
+                submitted_by = excluded.submitted_by,
+                submitted_reg_no = excluded.submitted_reg_no,
+                submitted_email = excluded.submitted_email,
+                submitted_at = excluded.submitted_at,
+                hod_approved_by = excluded.hod_approved_by,
+                hod_reg_no = excluded.hod_reg_no,
+                hod_approved_at = excluded.hod_approved_at,
                 updated_at = datetime('now')
         """;
 
         jdbcTemplate.update(sql,
             courseKey, mode, scheme, term, role, step, gen,
             decisions, frozenUnits, magic, status, remarks,
-            alignmentScores, unitGaps
+            alignmentScores, unitGaps,
+            submittedBy, submittedRegNo, submittedEmail, submittedAt,
+            hodApprovedBy, hodRegNo, hodApprovedAt
         );
 
         // Audit log entry
+        StringBuilder details = new StringBuilder("Status: ").append(status).append(", Step: ").append(step);
+        if (!submittedBy.isEmpty() || !submittedRegNo.isEmpty()) {
+            details.append(", SubmittedBy: ").append(submittedBy).append(" (").append(submittedRegNo).append(")");
+        }
         String auditSql = """
             INSERT INTO audit_log (course_key, mode, role, action, details, created_at)
             VALUES (?, ?, ?, ?, ?, datetime('now'))
@@ -167,8 +202,26 @@ public class CurriculumService {
         jdbcTemplate.update(auditSql,
             courseKey, mode, role,
             String.valueOf(data.getOrDefault("action", "sync_state")),
-            "Status: " + status + ", Step: " + step
+            details.toString()
         );
+    }
+
+    private void ensureRecordColumns(List<String> columns) {
+        Set<String> existing = new HashSet<>();
+        List<Map<String, Object>> info = jdbcTemplate.queryForList("PRAGMA table_info(records)");
+        for (Map<String, Object> col : info) {
+            Object name = col.get("name");
+            if (name != null) existing.add(name.toString());
+        }
+        for (String col : columns) {
+            if (!existing.contains(col)) {
+                jdbcTemplate.execute("ALTER TABLE records ADD COLUMN " + col + " TEXT DEFAULT ''");
+            }
+        }
+    }
+
+    private String stringVal(Object obj) {
+        return obj == null ? "" : String.valueOf(obj).trim();
     }
 
     public void resetRecords(String courseKey) {

@@ -28,6 +28,13 @@ db.exec(`
     remarks TEXT,
     alignment_scores TEXT,
     unit_gaps TEXT,
+    submitted_by TEXT,
+    submitted_reg_no TEXT,
+    submitted_email TEXT,
+    submitted_at TEXT,
+    hod_approved_by TEXT,
+    hod_reg_no TEXT,
+    hod_approved_at TEXT,
     updated_at TEXT,
     PRIMARY KEY(course_key, mode)
   );
@@ -41,6 +48,13 @@ db.exec(`
     created_at TEXT
   );
 `);
+
+const existingCols = new Set(db.prepare('PRAGMA table_info(records)').all().map(c => c.name));
+for (const col of ['submitted_by', 'submitted_reg_no', 'submitted_email', 'submitted_at', 'hod_approved_by', 'hod_reg_no', 'hod_approved_at']) {
+  if (!existingCols.has(col)) {
+    db.exec(`ALTER TABLE records ADD COLUMN ${col} TEXT DEFAULT ''`);
+  }
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -116,8 +130,11 @@ const server = http.createServer((req, res) => {
           INSERT INTO records (
             course_key, mode, scheme, term, role, step, gen,
             decisions, frozen_units, magic, status, remarks,
-            alignment_scores, unit_gaps, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+            alignment_scores, unit_gaps,
+            submitted_by, submitted_reg_no, submitted_email, submitted_at,
+            hod_approved_by, hod_reg_no, hod_approved_at,
+            updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
           ON CONFLICT(course_key, mode) DO UPDATE SET
             scheme = excluded.scheme,
             term = excluded.term,
@@ -131,6 +148,13 @@ const server = http.createServer((req, res) => {
             remarks = excluded.remarks,
             alignment_scores = excluded.alignment_scores,
             unit_gaps = excluded.unit_gaps,
+            submitted_by = excluded.submitted_by,
+            submitted_reg_no = excluded.submitted_reg_no,
+            submitted_email = excluded.submitted_email,
+            submitted_at = excluded.submitted_at,
+            hod_approved_by = excluded.hod_approved_by,
+            hod_reg_no = excluded.hod_reg_no,
+            hod_approved_at = excluded.hod_approved_at,
             updated_at = datetime('now');
         `);
 
@@ -148,7 +172,14 @@ const server = http.createServer((req, res) => {
           data.status || 'Draft',
           data.remarks || '',
           typeof data.alignment_scores === 'string' ? data.alignment_scores : JSON.stringify(data.alignment_scores || {}),
-          typeof data.unit_gaps === 'string' ? data.unit_gaps : JSON.stringify(data.unit_gaps || [])
+          typeof data.unit_gaps === 'string' ? data.unit_gaps : JSON.stringify(data.unit_gaps || []),
+          String(data.submitted_by || '').trim(),
+          String(data.submitted_reg_no || '').trim(),
+          String(data.submitted_email || '').trim(),
+          String(data.submitted_at || '').trim(),
+          String(data.hod_approved_by || '').trim(),
+          String(data.hod_reg_no || '').trim(),
+          String(data.hod_approved_at || '').trim()
         );
 
         // Record in audit log
@@ -156,12 +187,13 @@ const server = http.createServer((req, res) => {
           INSERT INTO audit_log (course_key, mode, role, action, details, created_at)
           VALUES (?, ?, ?, ?, ?, datetime('now'))
         `);
+        const senderNote = data.submitted_by || data.submitted_reg_no ? `, SubmittedBy: ${data.submitted_by || ''} (${data.submitted_reg_no || ''})` : '';
         auditStmt.run(
           data.course_key,
           mode,
           data.role || 'Faculty',
           data.action || 'sync_state',
-          `Status: ${data.status || 'Draft'}, Step: ${data.step || 0}`
+          `Status: ${data.status || 'Draft'}, Step: ${data.step || 0}${senderNote}`
         );
 
         res.writeHead(200, { 'Content-Type': 'application/json' });
